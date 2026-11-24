@@ -1,11 +1,19 @@
 import { useEffect, useRef } from "react";
-export default function Modal({ titleId, onClose, wide = false, children }) {
+export default function Modal({
+  titleId,
+  descriptionId,
+  onClose,
+  wide = false,
+  className = "",
+  initialFocusRef,
+  children,
+}) {
   const ref = useRef(null);
   useEffect(() => {
     const previous = document.activeElement;
     const background = document.getElementById("experience");
     background.inert = true;
-    ref.current.querySelector("button")?.focus();
+    (initialFocusRef?.current || ref.current.querySelector("button"))?.focus();
     function keyboard(e) {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -33,14 +41,15 @@ export default function Modal({ titleId, onClose, wide = false, children }) {
       document.removeEventListener("keydown", keyboard);
       if (previous?.isConnected) previous.focus();
     };
-  }, [onClose]);
+  }, [onClose, initialFocusRef]);
   return (
     <div
       ref={ref}
-      className="modal on"
+      className={`modal on ${className}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
+      aria-describedby={descriptionId}
     >
       <div className="modal-bg" onClick={onClose} />
       <div className={`sheet ${wide ? "wide" : ""}`}>

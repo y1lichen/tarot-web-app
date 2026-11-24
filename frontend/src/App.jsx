@@ -3,6 +3,7 @@ import { useTarot } from "./hooks/useTarot.js";
 import { useAccount } from "./hooks/useAccount.js";
 import { useViewport } from "./hooks/useViewport.js";
 import { useReading } from "./hooks/useReading.js";
+import StepGuide from "./components/StepGuide.jsx";
 import Background from "./components/Background.jsx";
 import Header from "./components/Header.jsx";
 import Headline from "./components/Headline.jsx";
@@ -18,6 +19,7 @@ export default function App() {
     { width, height } = useViewport();
   const [modal, setModal] = useState(null),
     [toast, setToast] = useState("");
+  const [dismissedGuide, setDismissedGuide] = useState(null);
   const closeModal = useCallback(() => setModal(null), []);
   const slotWidth = Math.max(76, Math.min(width * 0.24, height * 0.17, 150));
   const { user, saveReading } = account;
@@ -32,6 +34,12 @@ export default function App() {
     const timer = setTimeout(() => setToast(""), 2800);
     return () => clearTimeout(timer);
   }, [toast]);
+  const guideStep = done && reading.result ? "result" : tarot.stage;
+  const guideOpen = !modal && dismissedGuide !== guideStep;
+  const closeGuide = useCallback(
+    () => setDismissedGuide(guideStep),
+    [guideStep],
+  );
   const saved = user && account.records.some((r) => r.id === readingId);
   return (
     <div
@@ -57,6 +65,17 @@ export default function App() {
           }}
         />
         <Headline tarot={tarot} />
+        <button
+          className="guide-help"
+          aria-label="查看這一步的說明"
+          aria-haspopup="dialog"
+          onClick={() => {
+            tarot.stopHold();
+            setDismissedGuide(null);
+          }}
+        >
+          <span aria-hidden="true">✧</span>步驟說明
+        </button>
         <HeroDeck tarot={tarot} />
         {tarot.stage === "ask" && <AskPanel tarot={tarot} />}
         {["spread", "reading"].includes(tarot.stage) && (
@@ -125,6 +144,9 @@ export default function App() {
           </div>
         )}
       </div>
+      {guideOpen && (
+        <StepGuide key={guideStep} step={guideStep} onClose={closeGuide} />
+      )}
       {modal === "login" && (
         <LoginModal
           onClose={closeModal}

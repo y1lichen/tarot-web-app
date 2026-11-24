@@ -36,15 +36,21 @@ const response = (data) => ({ ok: true, json: async () => data });
 let fetchMock;
 
 let host, root;
-const click = (element) => act(() => element.click());
+const dismissGuide = () => host.querySelector(".guide-continue")?.click();
+const click = (element) =>
+  act(() => {
+    dismissGuide();
+    element.click();
+  });
 const button = (text) =>
   [...host.querySelectorAll("button")].find((el) => el.textContent === text);
 const key = (element, type, value) =>
-  act(() =>
+  act(() => {
+    if (value !== "Escape" && value !== "Tab") dismissGuide();
     element.dispatchEvent(
       new KeyboardEvent(type, { key: value, bubbles: true }),
-    ),
-  );
+    );
+  });
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.spyOn(performance, "now").mockImplementation(() => Date.now());
@@ -290,4 +296,61 @@ it("restores saved minor-arcana cards and the original API response without gene
   expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/readings"))).toBe(
     false,
   );
+});
+
+it("introduces each stage with an accessible guide, supports reopening and keeps keyboard focus inside", async () => {
+  const guide = () => host.querySelector(".step-guide");
+  const title = () => guide()?.querySelector("h3").textContent;
+  const close = () => act(() => host.querySelector(".guide-continue").click());
+  expect(title()).toBe("給自己一段靜心的時間");
+  expect(guide().getAttribute("aria-describedby")).toBe("guide-description");
+  expect(document.getElementById("experience").inert).toBe(true);
+  expect(document.activeElement).toBe(host.querySelector(".guide-continue"));
+  key(document.activeElement, "keydown", "Tab");
+  expect(document.activeElement.getAttribute("aria-label")).toBe("關閉");
+  key(document.activeElement, "keydown", "Tab");
+  // Browser moves focus between controls; explicitly check the reverse trap.
+  act(() => host.querySelector(".sheet-x").focus());
+  act(() =>
+    document.activeElement.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Tab",
+        shiftKey: true,
+        bubbles: true,
+      }),
+    ),
+  );
+  expect(document.activeElement).toBe(host.querySelector(".guide-continue"));
+  key(document.activeElement, "keydown", "Escape");
+  expect(guide()).toBeNull();
+  expect(document.getElementById("experience").inert).toBe(false);
+  click(host.querySelector('[aria-label="查看這一步的說明"]'));
+  expect(title()).toBe("給自己一段靜心的時間");
+  close();
+  click(host.querySelector('[aria-label="點擊牌卡，開始占卜"]'));
+  expect(title()).toBe("讓心中的問題清晰一些");
+  close();
+  click(button("不寫問題，取得一般性指引"));
+  expect(title()).toBe("深呼吸，讓思緒慢下來");
+  close();
+  const pad = host.querySelector(".pad");
+  key(pad, "keydown", " ");
+  act(() => vi.advanceTimersByTime(2200));
+  key(pad, "keyup", " ");
+  click(button("洗好牌了"));
+  expect(title()).toBe("讓三張牌串起你的故事");
+  close();
+  const fan = [...host.querySelectorAll(".fslot")];
+  for (const i of [0, 7, 14]) click(fan[i]);
+  expect(title()).toBe("慢慢揭開，留意第一個感受");
+  close();
+  for (const trigger of host.querySelectorAll(".slot-trigger")) click(trigger);
+  await act(async () => vi.advanceTimersByTime(1800));
+  expect(title()).toBe("把牌的訊息，帶回自己的生活");
+  close();
+  click(host.querySelector('[aria-label="查看這一步的說明"]'));
+  expect(title()).toBe("把牌的訊息，帶回自己的生活");
+  close();
+  click(button("再問一個問題"));
+  expect(title()).toBe("給自己一段靜心的時間");
 });
