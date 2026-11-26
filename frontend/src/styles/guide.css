@@ -1,0 +1,235 @@
+.guide-help {
+  position: absolute;
+  right: 20px;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(12, 10, 8, 0.88);
+  color: var(--gold);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  backdrop-filter: blur(12px);
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s;
+}
+.guide-help:hover {
+  border-color: var(--gold);
+  box-shadow: 0 0 24px rgba(212, 179, 106, 0.15);
+}
+.guide-help > span {
+  font-size: 19px;
+}
+.step-guide .sheet {
+  width: min(520px, 100%);
+  padding: 28px 32px 22px;
+  text-align: left;
+  animation: guide-arrive 0.5s var(--ease) both;
+}
+.step-guide .sheet h3 {
+  text-align: center;
+  font-size: clamp(21px, 4.7vw, 27px);
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+  margin: 0;
+}
+.guide-orbit {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  margin: 0 auto 12px;
+  display: grid;
+  place-items: center;
+  color: var(--gold-hi);
+}
+.guide-orbit-ring {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  transform: rotate(-25deg);
+  box-shadow: 0 0 26px rgba(212, 179, 106, 0.12);
+}
+.guide-orbit-ring::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px dashed var(--line);
+  border-radius: 50%;
+}
+.guide-orbit-star {
+  position: absolute;
+  top: -10px;
+  right: 1px;
+  font-size: 25px;
+  color: var(--gold);
+}
+.guide-orbit-number {
+  font-size: 26px;
+  font-style: italic;
+}
+.guide-eyebrow {
+  text-align: center;
+  margin: 0 0 7px;
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  color: var(--gold);
+}
+.guide-description {
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.8;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  margin: 7px 0 23px;
+}
+.guide-section {
+  padding: 0 3px;
+}
+.guide-section-label {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--gold);
+  display: block;
+  margin-bottom: 8px;
+}
+.guide-section h4 {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  margin: 0 0 7px;
+  color: var(--ink);
+}
+.guide-section p {
+  font-size: 14px;
+  line-height: 1.95;
+  letter-spacing: 0.04em;
+  color: var(--ink-dim);
+  margin: 0;
+}
+.guide-meaning {
+  margin-top: 19px;
+  padding: 17px 19px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: linear-gradient(
+    130deg,
+    rgba(212, 179, 106, 0.09),
+    rgba(212, 179, 106, 0.015)
+  );
+}
+.guide-tip {
+  display: flex;
+  gap: 9px;
+  font-size: 11px;
+  line-height: 1.9;
+  letter-spacing: 0.035em;
+  color: var(--ink-faint);
+  margin: 16px 3px 20px;
+}
+.guide-tip > span {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+.guide-continue {
+  display: block;
+  width: 100%;
+  padding: 13px 20px;
+  font-size: 14px;
+  letter-spacing: 0.18em;
+}
+.guide-continue > span {
+  margin-left: 7px;
+}
+.guide-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  color: var(--ink-faint);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+.guide-progress {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.guide-progress span {
+  width: 4px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(212, 179, 106, 0.2);
+}
+.guide-progress .active {
+  width: 18px;
+  background: var(--gold-hi);
+  box-shadow: 0 0 8px rgba(212, 179, 106, 0.3);
+}
+.guide-progress .complete {
+  background: var(--gold-lo);
+}
+@keyframes guide-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 480px) {
+  .step-guide {
+    padding: 14px;
+  }
+  .step-guide .sheet {
+    padding: 24px 22px 20px;
+  }
+  .guide-description {
+    margin-bottom: 18px;
+  }
+  .guide-footer {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .guide-help {
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 680px) {
+  .guide-orbit {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 8px;
+  }
+  .step-guide .sheet {
+    padding-top: 22px;
+  }
+  .guide-description {
+    margin-bottom: 15px;
+  }
+  .guide-meaning {
+    margin-top: 13px;
+    padding: 13px 16px;
+  }
+  .guide-tip {
+    margin: 12px 3px;
+  }
+  .guide-footer {
+    margin-top: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-guide .sheet {
+    animation: none;
+  }
+}
