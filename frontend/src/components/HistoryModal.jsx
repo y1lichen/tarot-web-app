@@ -1,3 +1,4 @@
+import { applyReadingOrientations } from "../utils/cardOrientation.js";
 import { useState } from "react";
 import { CARDS, LABELS } from "../data/tarot.js";
 import { MiniCard } from "./Card.jsx";
@@ -15,9 +16,10 @@ const formatDate = (ts) =>
 export default function HistoryModal({ records, onClose, onAskAgain }) {
   const [selected, setSelected] = useState(null);
   const thumbnails = (record) =>
-    (record.cards || record.picks.map((n) => CARDS[n])).map((card, i) => (
-      <MiniCard key={i} card={card} label={LABELS[i]} />
-    ));
+    applyReadingOrientations(
+      record.cards || record.picks.map((n) => CARDS[n]),
+      record.reading,
+    ).map((card, i) => <MiniCard key={i} card={card} label={LABELS[i]} />);
   return (
     <Modal titleId="histTitle" wide onClose={onClose}>
       {selected && (

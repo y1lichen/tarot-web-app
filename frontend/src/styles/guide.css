@@ -126,6 +126,25 @@
   color: var(--gold);
   flex-shrink: 0;
 }
+.guide-orientations {
+  margin: 0;
+}
+.guide-orientations > div {
+  margin-bottom: 15px;
+}
+.guide-orientations dt {
+  margin-bottom: 6px;
+  color: var(--gold-hi);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.guide-orientations dd {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: 13px;
+  line-height: 1.9;
+  letter-spacing: 0.04em;
+}
 /* The scene can be narrower than the viewport once the sidebar is present. */
 #app.scene-narrow.done .slots {
   top: 76px;

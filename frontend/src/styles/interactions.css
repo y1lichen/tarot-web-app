@@ -8,3 +8,9 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.shuffling .dcard{animation:none}}
 
 .sec p,.sum{white-space:pre-wrap}
+
+/* Keep the flip (card-inner) and orientation (front-in) transforms independent. */
+.front-in { transform: rotate(0deg); transition: transform .65s var(--ease); }
+.front-in.is-reversed { transform: rotate(180deg); }
+.slot-orientation { margin-top: 5px; color: var(--gold); font-size: 12px; letter-spacing: .12em; }
+.mini-orientation { display: block; margin-top: 3px; color: var(--ink-dim); font-size: 11px; }

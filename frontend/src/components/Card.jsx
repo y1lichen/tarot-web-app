@@ -1,3 +1,4 @@
+import { orientationLabel } from "../utils/cardOrientation.js";
 import cardBack from "../../assets/card-back.png";
 function starPath(spikes, outer, inner) {
   return (
@@ -10,7 +11,7 @@ function starPath(spikes, outer, inner) {
 }
 export function CardFront({ card }) {
   return (
-    <div className="front-in">
+    <div className={`front-in ${card.reversed === true ? "is-reversed" : ""}`}>
       <div className="num">{card.rn}</div>
       <svg className="sigil" viewBox="-100 -100 200 200" aria-hidden="true">
         <circle r="94" />
@@ -48,7 +49,11 @@ export default function Card({ card, flipped = false, className = "", style }) {
 export function MiniCard({ card, label }) {
   return (
     <figure className="mini">
-      <div className="thumb">
+      <div
+        className="thumb"
+        role="img"
+        aria-label={`${card.zh}，${orientationLabel(card.reversed)}`}
+      >
         <div className="face front">
           <CardFront card={card} />
         </div>
@@ -56,6 +61,11 @@ export function MiniCard({ card, label }) {
       <figcaption>
         {label}
         <b>{card.zh}</b>
+        {typeof card.reversed === "boolean" && (
+          <span className="mini-orientation">
+            {orientationLabel(card.reversed)}
+          </span>
+        )}
       </figcaption>
     </figure>
   );

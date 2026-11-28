@@ -54,6 +54,27 @@ export default function StepGuide({ step, inert = false }) {
         </h3>
         <p>{guide.purpose}</p>
       </section>
+      {guide.orientation && (
+        <section
+          className="guide-section guide-meaning"
+          aria-labelledby="guide-orientation"
+        >
+          <h3 id="guide-orientation" className="guide-section-label">
+            認識正位與逆位
+          </h3>
+          <dl className="guide-orientations">
+            {guide.orientation.map((item) => (
+              <div key={item.name}>
+                <dt>{item.name}</dt>
+                <dd>{item.explanation}</dd>
+              </div>
+            ))}
+          </dl>
+          <p>
+            正逆位會在解讀完成時揭曉。閱讀時，請把牌義、所在位置與自己的處境一起看。
+          </p>
+        </section>
+      )}
       <p className="guide-tip">
         <span aria-hidden="true">✦</span>
         {guide.tip}

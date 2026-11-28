@@ -71,6 +71,7 @@ export function isReading(value) {
     value.cards.every(
       (c) =>
         c.card?.id &&
+        typeof c.reversed === "boolean" &&
         typeof c.interpretation === "string" &&
         POSITIONS.includes(c.position),
     )

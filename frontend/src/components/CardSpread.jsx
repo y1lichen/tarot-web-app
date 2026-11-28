@@ -1,3 +1,4 @@
+import { orientationLabel } from "../utils/cardOrientation.js";
 import Card from "./Card.jsx";
 import { LABELS, RATIO } from "../data/tarot.js";
 export default function CardSpread({ tarot, width, height, slotWidth }) {
@@ -68,7 +69,9 @@ export default function CardSpread({ tarot, width, height, slotWidth }) {
                   className="slot-trigger"
                   disabled={!reading || flipped}
                   aria-label={
-                    flipped ? `${label}：${card.zh}` : `翻開${label}的牌`
+                    flipped
+                      ? `${label}：${card.zh}，${orientationLabel(card.reversed)}`
+                      : `翻開${label}的牌`
                   }
                   onClick={() => tarot.flip(i)}
                 >
@@ -77,6 +80,11 @@ export default function CardSpread({ tarot, width, height, slotWidth }) {
               )}
               <div className="slot-meta">
                 <div className="slot-label">{label}</div>
+                {flipped && (
+                  <div className="slot-orientation" aria-live="polite">
+                    {orientationLabel(card?.reversed)}
+                  </div>
+                )}
                 <div className="slot-name">{flipped && card?.zh}</div>
                 <div className="slot-en">{flipped && card?.en}</div>
                 <ul className="slot-kw">

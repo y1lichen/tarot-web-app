@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { isReading } from "../api/tarot.js";
+import { applyReadingOrientations } from "../utils/cardOrientation.js";
 import { CARDS } from "../data/tarot.js";
 const memory = {};
 const storage = {
@@ -84,7 +85,7 @@ export function useAccount() {
           ts: Date.now(),
           q: question,
           picks: cards.map((c) => c.n),
-          cards,
+          cards: applyReadingOrientations(cards, reading),
           reading,
         },
         ...previous,

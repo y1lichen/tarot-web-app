@@ -18,13 +18,13 @@ const summaries = tarotData.cards.map((c) => ({
 function apiReading(body) {
   return {
     question: body.question,
-    cards: body.cards.map((d) => ({
+    cards: body.cards.map((d, i) => ({
       card: summaries.find((c) => c.id === d.card_id),
       position: d.position,
       position_label: { past: "過去", present: "現在", future: "未來趨勢" }[
         d.position
       ],
-      reversed: d.reversed,
+      reversed: d.reversed ?? i !== 1,
       interpretation: "後端逐牌解讀",
     })),
     overall: "後端整體分析",
@@ -110,6 +110,11 @@ it("completes a keyboard shuffle, selects unique cards, reveals a reading and sa
     fetchMock.mock.calls.find(([url]) => url.endsWith("/readings"))[1].body,
   );
   expect(request.question).toBe("我和他之間還有未來嗎？");
+  expect(request.cards.map((c) => c.reversed)).toEqual([null, null, null]);
+  expect(host.querySelectorAll(".slots .front-in.is-reversed")).toHaveLength(2);
+  expect(
+    [...host.querySelectorAll(".slot-orientation")].map((el) => el.textContent),
+  ).toEqual(["逆位", "正位", "逆位"]);
   expect(request.cards.map((c) => c.position)).toEqual([
     "past",
     "present",
@@ -124,10 +129,18 @@ it("completes a keyboard shuffle, selects unique cards, reveals a reading and sa
   const records = JSON.parse(localStorage.getItem("aurum.records"));
   expect(records).toHaveLength(1);
   expect(records[0].reading.overall).toBe("後端整體分析");
+  expect(records[0].cards.map((c) => c.reversed)).toEqual([true, false, true]);
+  expect(
+    fetchMock.mock.calls.filter(([url]) => url.endsWith("/readings")),
+  ).toHaveLength(1);
   expect(new Set(records[0].picks).size).toBe(3);
   expect(host.querySelector(".saved").textContent).toContain("已存入");
   click(button("查看紀錄"));
+  expect(host.querySelectorAll(".rec .front-in.is-reversed")).toHaveLength(2);
   click(host.querySelector(".rec"));
+  expect(
+    host.querySelectorAll(".rd-thumbs .front-in.is-reversed"),
+  ).toHaveLength(2);
   expect(host.querySelector(".hbody .q").textContent).toContain(records[0].q);
   click(button("再問一次類似的問題"));
   expect(host.querySelector("#app").dataset.stage).toBe("ask");
@@ -254,7 +267,7 @@ it("restores saved minor-arcana cards and the original API response without gene
     cards: chosen.map((c, i) => ({
       card_id: c.id,
       position: ["past", "present", "future"][i],
-      reversed: false,
+      reversed: i === 1,
     })),
   };
   localStorage.setItem(
@@ -276,6 +289,7 @@ it("restores saved minor-arcana cards and the original API response without gene
           zh: c.name_zh,
           en: c.name_en,
           kw: [],
+          reversed: null,
         })),
         reading: apiReading(request),
       },
@@ -286,6 +300,10 @@ it("restores saved minor-arcana cards and the original API response without gene
   click(button("我的占卜紀錄"));
   click(host.querySelector(".rec"));
   expect(host.querySelector(".hbody").textContent).toContain(chosen[0].name_zh);
+  expect(
+    host.querySelectorAll(".rd-thumbs .front-in.is-reversed"),
+  ).toHaveLength(1);
+  expect(host.querySelector(".rd-thumbs").textContent).toContain("逆位");
   expect(host.querySelector(".hbody").textContent).toContain("後端反思建議");
   expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/readings"))).toBe(
     false,
@@ -362,4 +380,44 @@ it("reserves space for desktop and mobile guidance and keeps the current questio
   expect(host.querySelector("aside").textContent).toContain(
     "讓心中的問題清晰一些",
   );
+});
+
+it("waits for backend orientations instead of presenting unknown cards as upright", async () => {
+  let resolveReading;
+  fetchMock.mockImplementation((url, options) => {
+    if (url.endsWith("/cards")) return Promise.resolve(response(summaries));
+    return new Promise((resolve) => {
+      resolveReading = () =>
+        resolve(response(apiReading(JSON.parse(options.body))));
+    });
+  });
+  await completeDraw();
+  expect(
+    [...host.querySelectorAll(".slot-orientation")].map((el) => el.textContent),
+  ).toEqual(Array(3).fill("正逆位待揭曉"));
+  expect(host.querySelectorAll(".slots .is-reversed")).toHaveLength(0);
+  await act(async () => resolveReading());
+  expect(
+    [...host.querySelectorAll(".slot-orientation")].map((el) => el.textContent),
+  ).toEqual(["逆位", "正位", "逆位"]);
+  expect(host.querySelectorAll(".slots .front-in.is-reversed")).toHaveLength(2);
+  expect(host.querySelectorAll(".read .cn")[0].textContent).toContain("逆位");
+  expect(
+    fetchMock.mock.calls.filter(([url]) => url.endsWith("/readings")),
+  ).toHaveLength(1);
+});
+
+it("rejects a response without resolved boolean orientations and offers a retry", async () => {
+  fetchMock.mockImplementation(async (url, options) => {
+    if (url.endsWith("/cards")) return response(summaries);
+    const reading = apiReading(JSON.parse(options.body));
+    reading.cards[0].reversed = null;
+    return response(reading);
+  });
+  await completeDraw();
+  expect(host.querySelector('[role="alert"]').textContent).toContain(
+    "後端解讀資料格式有誤",
+  );
+  expect(localStorage.getItem("aurum.records")).toBeNull();
+  expect(button("重試解讀")).toBeDefined();
 });

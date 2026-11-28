@@ -7,6 +7,19 @@ export const GUIDE_STEPS = [
   "result",
 ];
 
+const ORIENTATION_GUIDE = [
+  {
+    name: "正位 · 牌面直立",
+    explanation:
+      "系統會參考這張牌的正位牌義，再結合你的問題與牌陣位置，理解它所呈現的狀態與可能性。",
+  },
+  {
+    name: "逆位 · 牌面倒轉 180°",
+    explanation:
+      "系統會參考這張牌的逆位牌義，探索可能的阻礙、失衡，或需要重新調整的地方。逆位不等於壞結果，也不是單純把正位意思反過來。",
+  },
+];
+
 export const STEP_GUIDES = {
   landing: {
     label: "旅程開始前",
@@ -53,10 +66,11 @@ export const STEP_GUIDES = {
     title: "慢慢揭開，留意第一個感受",
     action: "逐一輕觸三張牌背",
     instructions:
-      "點擊每張牌，查看牌名與它所在的位置。三張牌全部翻開後，系統會開始準備這次的解讀，請稍候。",
+      "點擊每張牌，查看牌名與它所在的位置。三張牌全部翻開後，系統會準備解讀並揭曉正逆位；逆位牌會以倒置牌面顯示，請稍候。",
     purpose:
       "翻牌讓抽象的問題有了可以觀察的象徵。你可以先留意牌名帶來的聯想，再結合它在牌陣中的位置閱讀解讀。",
-    tip: "先觀察自己的感受，不用急著把牌分成好或壞。",
+    tip: "逆位是不同的解讀角度，不代表壞結果；先觀察自己的感受。",
+    orientation: ORIENTATION_GUIDE,
   },
   result: {
     label: "最後 · 閱讀與反思",
@@ -67,5 +81,6 @@ export const STEP_GUIDES = {
     purpose:
       "把三張牌放在一起閱讀，可以幫助你整理事情的脈絡。留意哪些內容引起共鳴，再想一個你願意嘗試的小行動。",
     tip: "解讀供自我反思參考，實際的選擇仍由你決定。",
+    orientation: ORIENTATION_GUIDE,
   },
 };

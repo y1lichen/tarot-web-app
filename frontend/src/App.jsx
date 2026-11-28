@@ -3,6 +3,7 @@ import { useTarot } from "./hooks/useTarot.js";
 import { useAccount } from "./hooks/useAccount.js";
 import { useViewport } from "./hooks/useViewport.js";
 import { useReading } from "./hooks/useReading.js";
+import { applyReadingOrientations } from "./utils/cardOrientation.js";
 import StepGuide from "./components/StepGuide.jsx";
 import Background from "./components/Background.jsx";
 import Header from "./components/Header.jsx";
@@ -32,6 +33,7 @@ export default function App() {
   const { user, saveReading } = account;
   const { done, readingId, question, picks } = tarot;
   const reading = useReading(done, question, picks);
+  const displayPicks = applyReadingOrientations(picks, reading.result);
   useEffect(() => {
     if (done && reading.result && user && readingId)
       saveReading(readingId, question, picks, reading.result);
@@ -74,7 +76,7 @@ export default function App() {
         {tarot.stage === "ask" && <AskPanel tarot={tarot} />}
         {["spread", "reading"].includes(tarot.stage) && (
           <CardSpread
-            tarot={tarot}
+            tarot={{ ...tarot, picks: displayPicks }}
             width={sceneWidth}
             height={sceneHeight}
             slotWidth={slotWidth}
