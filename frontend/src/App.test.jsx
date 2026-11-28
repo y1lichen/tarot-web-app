@@ -36,17 +36,11 @@ const response = (data) => ({ ok: true, json: async () => data });
 let fetchMock;
 
 let host, root;
-const dismissGuide = () => host.querySelector(".guide-continue")?.click();
-const click = (element) =>
-  act(() => {
-    dismissGuide();
-    element.click();
-  });
+const click = (element) => act(() => element.click());
 const button = (text) =>
   [...host.querySelectorAll("button")].find((el) => el.textContent === text);
 const key = (element, type, value) =>
   act(() => {
-    if (value !== "Escape" && value !== "Tab") dismissGuide();
     element.dispatchEvent(
       new KeyboardEvent(type, { key: value, bubbles: true }),
     );
@@ -298,59 +292,74 @@ it("restores saved minor-arcana cards and the original API response without gene
   );
 });
 
-it("introduces each stage with an accessible guide, supports reopening and keeps keyboard focus inside", async () => {
-  const guide = () => host.querySelector(".step-guide");
-  const title = () => guide()?.querySelector("h3").textContent;
-  const close = () => act(() => host.querySelector(".guide-continue").click());
+it("updates inline guidance through every stage without blocking controls or moving focus", async () => {
+  const guide = () => host.querySelector("aside.step-guide");
+  const title = () => guide()?.querySelector("h2").textContent;
+  const assertNonBlocking = () => {
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.getElementById("experience").inert).not.toBe(true);
+    expect(guide().hasAttribute("inert")).toBe(false);
+  };
   expect(title()).toBe("給自己一段靜心的時間");
-  expect(guide().getAttribute("aria-describedby")).toBe("guide-description");
-  expect(document.getElementById("experience").inert).toBe(true);
-  expect(document.activeElement).toBe(host.querySelector(".guide-continue"));
-  key(document.activeElement, "keydown", "Tab");
-  expect(document.activeElement.getAttribute("aria-label")).toBe("關閉");
-  key(document.activeElement, "keydown", "Tab");
-  // Browser moves focus between controls; explicitly check the reverse trap.
-  act(() => host.querySelector(".sheet-x").focus());
-  act(() =>
-    document.activeElement.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Tab",
-        shiftKey: true,
-        bubbles: true,
-      }),
-    ),
-  );
-  expect(document.activeElement).toBe(host.querySelector(".guide-continue"));
-  key(document.activeElement, "keydown", "Escape");
-  expect(guide()).toBeNull();
-  expect(document.getElementById("experience").inert).toBe(false);
-  click(host.querySelector('[aria-label="查看這一步的說明"]'));
-  expect(title()).toBe("給自己一段靜心的時間");
-  close();
+  assertNonBlocking();
+  expect(guide().textContent).not.toContain("關閉這張提示");
+  guide().scrollTop = 180;
   click(host.querySelector('[aria-label="點擊牌卡，開始占卜"]'));
   expect(title()).toBe("讓心中的問題清晰一些");
-  close();
+  expect(guide().scrollTop).toBe(0);
+  assertNonBlocking();
   click(button("不寫問題，取得一般性指引"));
   expect(title()).toBe("深呼吸，讓思緒慢下來");
-  close();
+  assertNonBlocking();
   const pad = host.querySelector(".pad");
+  act(() => pad.focus());
   key(pad, "keydown", " ");
   act(() => vi.advanceTimersByTime(2200));
   key(pad, "keyup", " ");
+  expect(document.activeElement).toBe(pad);
   click(button("洗好牌了"));
   expect(title()).toBe("讓三張牌串起你的故事");
-  close();
+  assertNonBlocking();
   const fan = [...host.querySelectorAll(".fslot")];
   for (const i of [0, 7, 14]) click(fan[i]);
   expect(title()).toBe("慢慢揭開，留意第一個感受");
-  close();
+  assertNonBlocking();
   for (const trigger of host.querySelectorAll(".slot-trigger")) click(trigger);
   await act(async () => vi.advanceTimersByTime(1800));
   expect(title()).toBe("把牌的訊息，帶回自己的生活");
-  close();
-  click(host.querySelector('[aria-label="查看這一步的說明"]'));
-  expect(title()).toBe("把牌的訊息，帶回自己的生活");
-  close();
+  assertNonBlocking();
+  expect(guide().textContent).toContain("在塔羅中的用途");
+  click(host.querySelector(".save-slot button"));
+  expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+  expect(guide().hasAttribute("inert")).toBe(true);
+  key(document.activeElement, "keydown", "Escape");
+  assertNonBlocking();
   click(button("再問一個問題"));
   expect(title()).toBe("給自己一段靜心的時間");
+  assertNonBlocking();
+});
+
+it("reserves space for desktop and mobile guidance and keeps the current question on resize", () => {
+  const resize = (width, height) =>
+    act(() => {
+      vi.stubGlobal("innerWidth", width);
+      vi.stubGlobal("innerHeight", height);
+      window.dispatchEvent(new Event("resize"));
+    });
+  resize(1440, 900);
+  const app = host.querySelector("#app");
+  expect(app.style.getPropertyValue("--guide-width")).toBe("320px");
+  expect(app.style.getPropertyValue("--scene-width")).toBe("1120px");
+  expect(app.style.getPropertyValue("--H")).toBe("900px");
+  click(host.querySelector('[aria-label="點擊牌卡，開始占卜"]'));
+  click(button("感情"));
+  click(button("我和他之間還有未來嗎？"));
+  resize(390, 844);
+  expect(app.style.getPropertyValue("--guide-width")).toBe("0px");
+  expect(app.style.getPropertyValue("--guide-height")).toBe("220px");
+  expect(app.style.getPropertyValue("--H")).toBe("624px");
+  expect(host.querySelector("input").value).toBe("我和他之間還有未來嗎？");
+  expect(host.querySelector("aside").textContent).toContain(
+    "讓心中的問題清晰一些",
+  );
 });

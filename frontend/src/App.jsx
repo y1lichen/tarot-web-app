@@ -19,9 +19,16 @@ export default function App() {
     { width, height } = useViewport();
   const [modal, setModal] = useState(null),
     [toast, setToast] = useState("");
-  const [dismissedGuide, setDismissedGuide] = useState(null);
   const closeModal = useCallback(() => setModal(null), []);
-  const slotWidth = Math.max(76, Math.min(width * 0.24, height * 0.17, 150));
+  const sidebar = width >= 1100;
+  const guideWidth = sidebar ? 320 : 0;
+  const guideHeight = sidebar ? 0 : Math.min(220, Math.round(height * 0.29));
+  const sceneWidth = width - guideWidth;
+  const sceneHeight = height - guideHeight;
+  const slotWidth = Math.max(
+    64,
+    Math.min(sceneWidth * 0.24, sceneHeight * 0.17, 150),
+  );
   const { user, saveReading } = account;
   const { done, readingId, question, picks } = tarot;
   const reading = useReading(done, question, picks);
@@ -35,19 +42,17 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toast]);
   const guideStep = done && reading.result ? "result" : tarot.stage;
-  const guideOpen = !modal && dismissedGuide !== guideStep;
-  const closeGuide = useCallback(
-    () => setDismissedGuide(guideStep),
-    [guideStep],
-  );
   const saved = user && account.records.some((r) => r.id === readingId);
   return (
     <div
       id="app"
       data-stage={tarot.stage}
-      className={`${done ? "done" : ""} ${tarot.holding ? "holding" : ""}`}
+      className={`guided-layout ${done ? "done" : ""} ${tarot.holding ? "holding" : ""} ${sceneWidth < 900 ? "scene-narrow" : ""} ${sceneHeight < 550 ? "scene-short" : ""}`}
       style={{
-        "--H": `${height}px`,
+        "--H": `${sceneHeight}px`,
+        "--scene-width": `${sceneWidth}px`,
+        "--guide-width": `${guideWidth}px`,
+        "--guide-height": `${guideHeight}px`,
         "--sw": `${slotWidth}px`,
         "--energy": tarot.energy / 5000,
       }}
@@ -65,24 +70,13 @@ export default function App() {
           }}
         />
         <Headline tarot={tarot} />
-        <button
-          className="guide-help"
-          aria-label="查看這一步的說明"
-          aria-haspopup="dialog"
-          onClick={() => {
-            tarot.stopHold();
-            setDismissedGuide(null);
-          }}
-        >
-          <span aria-hidden="true">✧</span>步驟說明
-        </button>
         <HeroDeck tarot={tarot} />
         {tarot.stage === "ask" && <AskPanel tarot={tarot} />}
         {["spread", "reading"].includes(tarot.stage) && (
           <CardSpread
             tarot={tarot}
-            width={width}
-            height={height}
+            width={sceneWidth}
+            height={sceneHeight}
             slotWidth={slotWidth}
           />
         )}
@@ -144,9 +138,7 @@ export default function App() {
           </div>
         )}
       </div>
-      {guideOpen && (
-        <StepGuide key={guideStep} step={guideStep} onClose={closeGuide} />
-      )}
+      <StepGuide step={guideStep} inert={!!modal} />
       {modal === "login" && (
         <LoginModal
           onClose={closeModal}

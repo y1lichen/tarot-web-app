@@ -1,67 +1,63 @@
-import { useRef } from "react";
-import Modal from "./Modal.jsx";
+import { useEffect, useRef } from "react";
 import { GUIDE_STEPS, STEP_GUIDES } from "../data/stepGuides.js";
 import "../styles/guide.css";
 
-export default function StepGuide({ step, onClose }) {
-  const primary = useRef(null);
+export default function StepGuide({ step, inert = false }) {
+  const panel = useRef(null);
+  useEffect(() => {
+    panel.current.scrollTop = 0;
+  }, [step]);
   const guide = STEP_GUIDES[step];
   const index = GUIDE_STEPS.indexOf(step);
   return (
-    <Modal
+    <aside
+      ref={panel}
       className="step-guide"
-      titleId="guide-title"
-      descriptionId="guide-description"
-      initialFocusRef={primary}
-      onClose={onClose}
+      aria-labelledby="guide-title"
+      tabIndex={0}
+      inert={inert}
     >
-      <div className="guide-orbit" aria-hidden="true">
-        <span className="guide-orbit-ring" />
-        <span className="guide-orbit-star">✧</span>
-        <span className="guide-orbit-number">
+      <header className="guide-heading">
+        <span className="guide-number" aria-hidden="true">
           {String(index + 1).padStart(2, "0")}
         </span>
+        <div>
+          <p className="guide-eyebrow">{guide.label}</p>
+          <h2 id="guide-title">{guide.title}</h2>
+        </div>
+        <span className="guide-star" aria-hidden="true">
+          ✧
+        </span>
+      </header>
+      <div
+        className="guide-progress"
+        aria-label={`引導 ${index + 1} / ${GUIDE_STEPS.length}`}
+      >
+        {GUIDE_STEPS.map((s, i) => (
+          <span
+            key={s}
+            className={i === index ? "active" : i < index ? "complete" : ""}
+          />
+        ))}
       </div>
-      <p className="guide-eyebrow">{guide.label}</p>
-      <h3 id="guide-title">{guide.title}</h3>
-      <p className="guide-description" id="guide-description">
-        每一步，都是與自己對話的一小段旅程。
-      </p>
-      <div className="guide-section">
-        <span className="guide-section-label">這一步怎麼做</span>
-        <h4>{guide.action}</h4>
+      <section className="guide-section" aria-labelledby="guide-action">
+        <p className="guide-section-label">這一步怎麼做</p>
+        <h3 id="guide-action">{guide.action}</h3>
         <p>{guide.instructions}</p>
-      </div>
-      <div className="guide-section guide-meaning">
-        <span className="guide-section-label">在塔羅中的用途</span>
+      </section>
+      <section
+        className="guide-section guide-meaning"
+        aria-labelledby="guide-purpose"
+      >
+        <h3 id="guide-purpose" className="guide-section-label">
+          在塔羅中的用途
+        </h3>
         <p>{guide.purpose}</p>
-      </div>
+      </section>
       <p className="guide-tip">
         <span aria-hidden="true">✦</span>
         {guide.tip}
       </p>
-      <button
-        ref={primary}
-        className="btn-gold guide-continue"
-        onClick={onClose}
-      >
-        {guide.button}
-        <span aria-hidden="true"> ↗</span>
-      </button>
-      <div className="guide-footer">
-        <div
-          className="guide-progress"
-          aria-label={`引導 ${index + 1} / ${GUIDE_STEPS.length}`}
-        >
-          {GUIDE_STEPS.map((s, i) => (
-            <span
-              key={s}
-              className={i === index ? "active" : i < index ? "complete" : ""}
-            />
-          ))}
-        </div>
-        <span>隨時點選「步驟說明」再次查看</span>
-      </div>
-    </Modal>
+    </aside>
   );
 }
