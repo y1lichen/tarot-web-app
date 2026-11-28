@@ -64,12 +64,14 @@ python -m pytest -v
 {
   "question": "我應該如何面對目前的工作壓力？",
   "cards": [
-    {"card_id": "major-00", "position": "past", "reversed": false},
-    {"card_id": "cups-02", "position": "present", "reversed": true},
-    {"card_id": "swords-10", "position": "future", "reversed": false}
+    {"card_id": "major-00", "position": "past"},
+    {"card_id": "cups-02", "position": "present"},
+    {"card_id": "swords-10", "position": "future"}
   ]
 }
 ```
+
+`reversed` 可省略或給 `null`，由後端隨機決定正逆位（逆位機率預設 0.5，可用 `REVERSED_PROBABILITY` 調整），結果放在回應每張牌的 `reversed` 欄位；給 `true` 或 `false` 時後端照用。
 
 回應範例（省略部分欄位）：
 
@@ -97,7 +99,7 @@ python -m pytest -v
 | --- | --- |
 | 問題空白，或超過 200 字 | 422 |
 | 牌不是三張、牌重複、牌陣位置重複 | 422 |
-| `position` 不是 `past`、`present`、`future`，或 `reversed` 不是布林值 | 422 |
+| `position` 不是 `past`、`present`、`future`，或 `reversed` 不是布林值或 `null` | 422 |
 | 牌 id 不存在 | 422 |
 | 請求內容不是合法的 JSON | 422 |
 | Claude API 回傳錯誤或格式不符 | 502 |
@@ -105,11 +107,22 @@ python -m pytest -v
 
 422 的回應是 FastAPI 的驗證錯誤格式，`detail` 為錯誤清單；牌 id 不存在、502、504 的 `detail` 是一段文字。
 
+## 確認 Claude 串接
+
+在 `.env` 填入 `ANTHROPIC_API_KEY` 後，於 `backend/` 啟用 venv 執行：
+
+```bash
+python scripts/check_llm.py
+python scripts/check_llm.py "我該如何準備期末考？"
+```
+
+不需要啟動伺服器。成功時印出耗時、`mock=False` 與三張牌的解讀；失敗時印出錯誤類型（例如 `AuthenticationError` 表示 key 錯誤、`NotFoundError` 表示模型名稱不可用）。伺服器執行中呼叫 Claude 失敗時，終端機也會印出同樣的錯誤類型，API 回傳 502 或 504。
+
 ## 前端串接
 
 - 後端網址：本機開發為 `http://localhost:8000`。建議在前端用環境變數設定，例如 Vite 的 `.env` 寫 `VITE_API_BASE_URL=http://localhost:8000`，部署後改成 Render 的網址。
 - CORS：後端預設只允許 `http://localhost:5173`（Vite 開發伺服器的預設網址）呼叫。前端跑在其他 port 時，瀏覽器 console 會出現 CORS 錯誤，請在後端 `.env` 的 `CORS_ORIGINS` 加上該網址（逗號分隔）並重啟後端。
-- 抽牌由前端負責：從 `GET /cards` 取得 78 張牌的 id，隨機抽三張不重複的牌，決定各自的正逆位，再連同問題送到 `POST /readings`。
+- 抽牌由前端負責：從 `GET /cards` 取得 78 張牌的 id，隨機抽三張不重複的牌，連同問題送到 `POST /readings`；正逆位由後端決定，前端依回應的 `reversed` 顯示。
 - 解讀需要數秒到十幾秒（呼叫 Claude API 時），等待期間前端要顯示載入狀態，並防止重複送出。
 - `mock` 為 `true` 時代表解讀是暫代文字，畫面可以照常顯示。
 
@@ -123,7 +136,7 @@ type Position = "past" | "present" | "future";
 interface DrawnCard {
   card_id: string;
   position: Position;
-  reversed: boolean;
+  reversed?: boolean | null; // 省略時由後端決定
 }
 
 export async function createReading(question: string, cards: DrawnCard[]) {
@@ -187,6 +200,8 @@ export async function createReading(question: string, cards: DrawnCard[]) {
 | `ANTHROPIC_API_KEY` | Claude API key；空白時使用暫代解讀 | 空白 |
 | `ANTHROPIC_MODEL` | 使用的模型 | `claude-sonnet-5-5` |
 | `LLM_TIMEOUT_SECONDS` | Claude API 逾時秒數 | `30` |
+| `LLM_MAX_TOKENS` | Claude 回應的 token 上限 | `3000` |
+| `REVERSED_PROBABILITY` | 請求未指定正逆位時抽到逆位的機率 | `0.5` |
 | `USE_MOCK_LLM` | `true` 時不呼叫 Claude API | `false` |
 | `CORS_ORIGINS` | 允許呼叫的前端網址，逗號分隔 | `http://localhost:5173` |
 
@@ -219,7 +234,7 @@ backend/
 - 牌陣使用 `spreads.json` 的「時間之流」（`past-present-future`）：過去、現在、未來趨勢。`spreads.json` 中的「現況、阻礙、建議」目前未使用。
 - 提示詞包含每個位置的說明與 `llm_hint`，以及該牌在對應正逆位的關鍵字、基本牌義、感情與工作面向、反思問題。
 - 牌面圖尚未決定，`image` 一律回傳 `null`；資料檔中的圖片路徑目前不使用。
-- 抽牌由前端負責；後端檢查牌是否存在、是否重複、位置是否重複。
+- 抽牌由前端負責，正逆位由後端決定；後端檢查牌是否存在、是否重複、位置是否重複。
 - 使用者的問題會送到 Anthropic 的 Claude API。
 
 ## 常見問題

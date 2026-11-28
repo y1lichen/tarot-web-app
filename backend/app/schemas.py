@@ -64,7 +64,10 @@ class Card(CardSummary):
 class DrawnCard(BaseModel):
     card_id: str = Field(examples=["major-00"])
     position: Position
-    reversed: bool = Field(description="true 表示逆位")
+    reversed: Optional[bool] = Field(
+        default=None,
+        description="true 表示逆位；省略或 null 時由後端隨機決定，結果在回應的 reversed 欄位",
+    )
 
 
 class ReadingRequest(BaseModel):
@@ -74,9 +77,9 @@ class ReadingRequest(BaseModel):
                 {
                     "question": "我應該如何面對目前的工作壓力？",
                     "cards": [
-                        {"card_id": "major-00", "position": "past", "reversed": False},
-                        {"card_id": "cups-02", "position": "present", "reversed": True},
-                        {"card_id": "swords-10", "position": "future", "reversed": False},
+                        {"card_id": "major-00", "position": "past"},
+                        {"card_id": "cups-02", "position": "present"},
+                        {"card_id": "swords-10", "position": "future"},
                     ],
                 }
             ]

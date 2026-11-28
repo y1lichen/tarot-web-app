@@ -19,6 +19,7 @@ def _bool(name: str, default: bool) -> bool:
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5").strip()
 LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT_SECONDS", "30"))
+LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "3000"))
 
 # 沒有 API key 時一律使用假解讀，讓前端在沒有 key 的情況下也能串接。
 USE_MOCK_LLM = _bool("USE_MOCK_LLM", default=False) or ANTHROPIC_API_KEY == ""
@@ -34,3 +35,6 @@ SPREADS_PATH = Path(os.getenv("SPREADS_PATH", str(BASE_DIR / "data" / "spreads.j
 SPREAD_ID = "past-present-future"
 
 QUESTION_MAX_LENGTH = 200
+
+# 請求未指定正逆位時，後端抽到逆位的機率
+REVERSED_PROBABILITY = float(os.getenv("REVERSED_PROBABILITY", "0.5"))

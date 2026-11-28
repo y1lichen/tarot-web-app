@@ -1,11 +1,16 @@
 """組提示詞並呼叫 Claude API 產生解讀；沒有 API key 時回傳暫代文字。"""
 
+import json
+import logging
 from dataclasses import dataclass
 from typing import List
 
 from . import config
 from .cards import load_positions
 from .schemas import Card, DrawnCard
+
+
+logger = logging.getLogger("uvicorn.error")
 
 
 class LLMError(Exception):
@@ -32,25 +37,20 @@ SYSTEM_PROMPT = """你是塔羅解讀助理，服務對象是不熟悉塔羅牌�
 - 不做絕對的預言或保證，不提供醫療、法律、投資等專業建議；涉及這些領域時建議使用者諮詢專業人士。
 - 解讀定位為自我反思的參考。"""
 
-READING_TOOL = {
-    "name": "submit_reading",
-    "description": "提交三張牌的解讀結果。",
-    "input_schema": {
-        "type": "object",
-        "properties": {
-            "interpretations": {
-                "type": "array",
-                "items": {"type": "string"},
-                "minItems": 3,
-                "maxItems": 3,
-                "description": "依輸入順序，每張牌在該位置的個別解讀，各 2～4 句。",
-            },
-            "overall": {"type": "string", "description": "整體牌陣分析，3～5 句。"},
-            "advice": {"type": "string", "description": "給使用者的反思建議，2～4 句。"},
-        },
-        "required": ["interpretations", "overall", "advice"],
+# 結構化輸出（output_config.format）：Claude 依此 JSON schema 回傳，後端再檢查欄位
+READING_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "past": {"type": "string", "description": "過去位置那張牌的個別解讀，2～4 句"},
+        "present": {"type": "string", "description": "現在位置那張牌的個別解讀，2～4 句"},
+        "future": {"type": "string", "description": "未來趨勢位置那張牌的個別解讀，2～4 句"},
+        "overall": {"type": "string", "description": "整體牌陣分析，3～5 句"},
+        "advice": {"type": "string", "description": "給使用者的反思建議，2～4 句"},
     },
+    "required": ["past", "present", "future", "overall", "advice"],
+    "additionalProperties": False,
 }
+READING_FIELDS = READING_SCHEMA["required"]
 
 
 def _card_block(index: int, drawn: DrawnCard, card: Card) -> str:
@@ -77,7 +77,7 @@ def build_prompt(question: str, drawn: List[DrawnCard], cards: List[Card]) -> st
         "牌陣：時間之流（過去、現在、未來趨勢）\n\n"
         + "\n\n".join(blocks)
         + "\n\n請依各位置的解讀方式，參考牌義資料並連結使用者的問題，"
-        "用 submit_reading 工具提交解讀。感情與工作面向只在與問題相關時採用。"
+        "以 JSON 回傳 past、present、future 三張牌的個別解讀，以及 overall 與 advice。感情與工作面向只在與問題相關時採用。"
     )
 
 
@@ -115,27 +115,31 @@ async def generate_reading(
     try:
         message = await client.messages.create(
             model=config.ANTHROPIC_MODEL,
-            max_tokens=1500,
+            max_tokens=config.LLM_MAX_TOKENS,
             system=SYSTEM_PROMPT,
-            tools=[READING_TOOL],
-            tool_choice={"type": "tool", "name": READING_TOOL["name"]},
             messages=[{"role": "user", "content": build_prompt(question, drawn, cards)}],
+            # 以 extra_body 傳送，不依賴特定 SDK 版本的參數名稱
+            extra_body={"output_config": {"format": {"type": "json_schema", "schema": READING_SCHEMA}}},
         )
     except anthropic.APITimeoutError as e:
+        logger.warning("Claude API 逾時（%s 秒）", config.LLM_TIMEOUT_SECONDS)
         raise LLMTimeout("Claude API 逾時") from e
     except anthropic.APIError as e:
+        # 只記錄錯誤類型與狀態碼、訊息，不記錄 API key
+        logger.warning("Claude API 錯誤：%s %s", type(e).__name__, getattr(e, "message", e))
         raise LLMError(f"Claude API 錯誤：{type(e).__name__}") from e
 
-    for block in message.content:
-        if block.type == "tool_use" and block.name == READING_TOOL["name"]:
-            data = block.input
-            interpretations = data.get("interpretations")
-            if (
-                isinstance(interpretations, list)
-                and len(interpretations) == 3
-                and all(isinstance(x, str) for x in interpretations)
-                and isinstance(data.get("overall"), str)
-                and isinstance(data.get("advice"), str)
-            ):
-                return ReadingText(interpretations, data["overall"], data["advice"], mock=False)
+    text = "".join(block.text for block in message.content if block.type == "text")
+    try:
+        data = json.loads(text)
+    except ValueError:
+        data = None
+    if isinstance(data, dict) and all(isinstance(data.get(f), str) and data[f].strip() for f in READING_FIELDS):
+        return ReadingText(
+            interpretations=[data[d.position.value] for d in drawn],
+            overall=data["overall"],
+            advice=data["advice"],
+            mock=False,
+        )
+    logger.warning("Claude API 回傳的格式不符，stop_reason=%s", getattr(message, "stop_reason", None))
     raise LLMError("Claude API 回傳的格式不符")

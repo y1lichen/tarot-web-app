@@ -45,7 +45,7 @@ export function toDisplayCard(card, index = 0) {
     en: card.name_en,
     image: card.image,
     kw: card.upright || [],
-    reversed: false,
+    reversed: null, // 正逆位由後端在解讀時決定
   };
 }
 export async function getCards(signal) {
@@ -86,7 +86,7 @@ export async function createReading(question, cards, signal) {
       cards: cards.map((card, i) => ({
         card_id: card.id,
         position: POSITIONS[i],
-        reversed: card.reversed ?? false,
+        reversed: card.reversed ?? null,
       })),
     }),
   });

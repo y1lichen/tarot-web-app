@@ -1,18 +1,34 @@
 """占卜解讀：POST /readings。"""
 
+import random
+from typing import List
+
 from fastapi import APIRouter, HTTPException
+
+from .. import config
 
 from ..cards import get_card, position_label
 from ..llm import LLMError, LLMTimeout, generate_reading
 from ..schemas import (
     CardReading,
     CardSummary,
+    DrawnCard,
     ErrorResponse,
     ReadingRequest,
     ReadingResponse,
 )
 
 router = APIRouter(prefix="/readings", tags=["readings"])
+
+
+def resolve_orientation(cards: List[DrawnCard]) -> List[DrawnCard]:
+    """請求未指定正逆位的牌，由後端隨機決定；已指定的維持原值。"""
+    return [
+        c
+        if c.reversed is not None
+        else c.model_copy(update={"reversed": random.random() < config.REVERSED_PROBABILITY})
+        for c in cards
+    ]
 
 
 @router.post(
@@ -33,8 +49,10 @@ async def create_reading(req: ReadingRequest) -> ReadingResponse:
             raise HTTPException(status_code=422, detail=f"找不到牌：{drawn.card_id}")
         cards.append(card)
 
+    drawn_cards = resolve_orientation(req.cards)
+
     try:
-        text = await generate_reading(req.question, req.cards, cards)
+        text = await generate_reading(req.question, drawn_cards, cards)
     except LLMTimeout as e:
         raise HTTPException(status_code=504, detail="解讀服務逾時，請稍後再試") from e
     except LLMError as e:
@@ -50,7 +68,7 @@ async def create_reading(req: ReadingRequest) -> ReadingResponse:
                 reversed=drawn.reversed,
                 interpretation=interp,
             )
-            for drawn, card, interp in zip(req.cards, cards, text.interpretations)
+            for drawn, card, interp in zip(drawn_cards, cards, text.interpretations)
         ],
         overall=text.overall,
         advice=text.advice,

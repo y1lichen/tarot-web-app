@@ -1,5 +1,7 @@
 """後端測試案例：python -m pytest -v"""
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -76,6 +78,44 @@ def test_reading_bad_question(question):
     assert client.post("/readings", json=body(question=question)).status_code == 422
 
 
+def omitted_orientation_body(reversed_value="omit"):
+    cards = [{k: v for k, v in c.items() if k != "reversed"} for c in body()["cards"]]
+    if reversed_value != "omit":
+        for c in cards:
+            c["reversed"] = reversed_value
+    return body(cards=cards)
+
+
+@pytest.mark.parametrize("probability, expected", [(1.0, True), (0.0, False)])
+def test_reading_backend_decides_orientation(monkeypatch, probability, expected):
+    from app import config
+
+    monkeypatch.setattr(config, "REVERSED_PROBABILITY", probability)
+    for payload in (omitted_orientation_body(), omitted_orientation_body(None)):
+        r = client.post("/readings", json=payload)
+        assert r.status_code == 200
+        assert [c["reversed"] for c in r.json()["cards"]] == [expected] * 3
+
+
+def test_reading_keeps_client_orientation(monkeypatch):
+    from app import config
+
+    monkeypatch.setattr(config, "REVERSED_PROBABILITY", 1.0)
+    r = client.post("/readings", json=omitted_orientation_body(False))
+    assert [c["reversed"] for c in r.json()["cards"]] == [False] * 3
+
+
+def test_reading_uses_reversed_meaning(monkeypatch):
+    from app import config
+    from app.cards import get_card
+
+    monkeypatch.setattr(config, "REVERSED_PROBABILITY", 1.0)
+    data = client.post("/readings", json=omitted_orientation_body()).json()
+    first = data["cards"][0]
+    assert "逆位" in first["interpretation"]
+    assert get_card(first["card"]["id"]).reversed.meaning in first["interpretation"]
+
+
 def test_reading_duplicate_cards():
     cards = body()["cards"]
     cards[1]["card_id"] = "major-00"
@@ -112,8 +152,8 @@ def test_reading_llm_failure(monkeypatch, exc, status):
     assert client.post("/readings", json=body()).status_code == status
 
 
-def test_generate_reading_parses_claude_tool_use(monkeypatch):
-    """以假的 Claude client 確認工具呼叫結果的解析，不連網。"""
+def test_generate_reading_parses_claude_json(monkeypatch):
+    """以假的 Claude client 確認結構化輸出的解析，不連網。"""
     import asyncio
     from types import SimpleNamespace
 
@@ -128,12 +168,9 @@ def test_generate_reading_parses_claude_tool_use(monkeypatch):
     class FakeMessages:
         async def create(self, **kwargs):
             captured.update(kwargs)
-            block = SimpleNamespace(
-                type="tool_use",
-                name="submit_reading",
-                input={"interpretations": ["a", "b", "c"], "overall": "o", "advice": "d"},
-            )
-            return SimpleNamespace(content=[block])
+            data = {"future": "c", "past": "a", "present": "b", "overall": "o", "advice": "d"}
+            block = SimpleNamespace(type="text", text=json.dumps(data))
+            return SimpleNamespace(content=[block], stop_reason="end_turn")
 
     class FakeClient:
         def __init__(self, **kwargs):
@@ -145,8 +182,37 @@ def test_generate_reading_parses_claude_tool_use(monkeypatch):
     cards = [get_card(c.card_id) for c in req.cards]
     text = asyncio.run(llm.generate_reading(req.question, req.cards, cards))
     assert text.interpretations == ["a", "b", "c"] and text.mock is False
-    assert captured["tool_choice"] == {"type": "tool", "name": "submit_reading"}
+    fmt = captured["extra_body"]["output_config"]["format"]
+    assert fmt["type"] == "json_schema" and fmt["schema"]["required"] == llm.READING_FIELDS
+    assert "tools" not in captured and "tool_choice" not in captured
     assert "聖杯二（Two of Cups）逆位" in captured["messages"][0]["content"]
     prompt = captured["messages"][0]["content"]
     assert get_card("cups-02").reversed.meaning in prompt  # 逆位用逆位牌義
     assert "而非確定的預言" in prompt  # 未來位置的 llm_hint
+
+
+def test_generate_reading_rejects_incomplete_json(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+
+    import anthropic
+
+    from app import config
+    from app.cards import get_card
+    from app.schemas import ReadingRequest
+
+    class FakeMessages:
+        async def create(self, **kwargs):
+            block = SimpleNamespace(type="text", text=json.dumps({"past": "a", "present": "b"}))
+            return SimpleNamespace(content=[block], stop_reason="max_tokens")
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            self.messages = FakeMessages()
+
+    monkeypatch.setattr(config, "USE_MOCK_LLM", False)
+    monkeypatch.setattr(anthropic, "AsyncAnthropic", FakeClient)
+    req = ReadingRequest(**body())
+    cards = [get_card(c.card_id) for c in req.cards]
+    with pytest.raises(llm.LLMError):
+        asyncio.run(llm.generate_reading(req.question, req.cards, cards))
