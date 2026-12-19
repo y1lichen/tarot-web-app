@@ -5,6 +5,7 @@ export default function ReadingBox({
   cards,
   children,
   onAgain,
+  onCardMeaning,
   againLabel = "再問一個問題",
 }) {
   const shownCards = reading
@@ -25,6 +26,12 @@ export default function ReadingBox({
           {question ? `「${question}」` : "你心中默念的那個問題"}
         </p>
       </div>
+      {onCardMeaning && (
+        <p className="card-meaning-hint">
+          點任一張牌，或點解讀旁的<strong>「查看牌義」</strong>
+          ，即可開啟視窗，查看這張牌的正位與逆位牌義。
+        </p>
+      )}
       <div className="rule" />
       {shownCards.map((card, i) => (
         <section key={card.id || card.n} className="sec">
@@ -35,6 +42,16 @@ export default function ReadingBox({
               {reading && (card.reversed ? " · 逆位" : " · 正位")}
             </span>
             <span className="en">{card.en}</span>
+            {onCardMeaning && (
+              <button
+                className="card-meaning-link"
+                aria-haspopup="dialog"
+                aria-label={`查看牌義：${card.zh}`}
+                onClick={() => onCardMeaning(card)}
+              >
+                查看牌義
+              </button>
+            )}
           </div>
           <p>{reading ? card.text : FRAMES[i](card.line)}</p>
         </section>

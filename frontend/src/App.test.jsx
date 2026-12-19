@@ -196,6 +196,42 @@ async function completeDraw() {
   for (const trigger of host.querySelectorAll(".slot-trigger")) click(trigger);
   await act(async () => vi.advanceTimersByTime(1800));
 }
+it("opens the selected card's general meanings, retries a failed lookup and returns focus", async () => {
+  await completeDraw();
+  const request = fetchMock.mock.calls.find(([url]) =>
+    url.endsWith("/readings"),
+  );
+  const [{ card_id: cardId }] = JSON.parse(request[1].body).cards;
+  const card = tarotData.cards.find((entry) => entry.id === cardId);
+  const trigger = host.querySelector(".slot-trigger");
+  const detailUrl = `/api/cards/${cardId}`;
+  fetchMock.mockResolvedValueOnce({
+    ok: false,
+    status: 503,
+    json: async () => ({}),
+  });
+  trigger.focus();
+  await act(async () => trigger.click());
+  const dialog = host.querySelector('[role="dialog"]');
+  expect(dialog.querySelector("h3").textContent).toBe(`${card.name.zh}的牌義`);
+  expect(dialog.querySelector('[role="alert"]')).not.toBeNull();
+  expect(fetchMock.mock.calls.at(-1)[0]).toBe(detailUrl);
+
+  fetchMock.mockResolvedValueOnce(response(card));
+  await act(async () => button("重試載入牌義").click());
+  expect(fetchMock.mock.calls.at(-1)[0]).toBe(detailUrl);
+  expect(dialog.textContent).toContain(card.upright.meaning);
+  expect(dialog.querySelector(".meaning-drawn").textContent).toContain(
+    card.reversed.meaning,
+  );
+  key(document.activeElement, "keydown", "Escape");
+  expect(host.querySelector('[role="dialog"]')).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  expect(host.querySelector(".read").textContent).toContain("後端整體分析");
+  expect(
+    fetchMock.mock.calls.filter(([url]) => url.endsWith("/readings")),
+  ).toHaveLength(1);
+});
 it("retries failed readings with the same cards and only saves successful responses", async () => {
   fetchMock.mockImplementation(async (url, options) =>
     url.endsWith("/cards")

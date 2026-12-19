@@ -14,6 +14,7 @@ import CardSpread from "./components/CardSpread.jsx";
 import ReadingBox from "./components/ReadingBox.jsx";
 import LoginModal from "./components/LoginModal.jsx";
 import HistoryModal from "./components/HistoryModal.jsx";
+import CardMeaningModal from "./components/CardMeaningModal.jsx";
 export default function App() {
   const tarot = useTarot(),
     account = useAccount(),
@@ -80,6 +81,9 @@ export default function App() {
             width={sceneWidth}
             height={sceneHeight}
             slotWidth={slotWidth}
+            onCardMeaning={
+              done && reading.result ? (card) => setModal({ card }) : undefined
+            }
           />
         )}
         {done && (
@@ -108,6 +112,7 @@ export default function App() {
                 reading={reading.result}
                 question={question}
                 cards={picks}
+                onCardMeaning={(card) => setModal({ card })}
                 onAgain={() => tarot.restart()}
               >
                 <div className="save-slot">
@@ -160,6 +165,9 @@ export default function App() {
             tarot.restart(q, "ask");
           }}
         />
+      )}
+      {modal?.card && (
+        <CardMeaningModal card={modal.card} onClose={closeModal} />
       )}
       <div
         className={`toast ${toast ? "on" : ""}`}

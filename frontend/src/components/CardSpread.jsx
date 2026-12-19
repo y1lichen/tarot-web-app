@@ -1,7 +1,13 @@
 import { orientationLabel } from "../utils/cardOrientation.js";
 import Card from "./Card.jsx";
 import { LABELS, RATIO } from "../data/tarot.js";
-export default function CardSpread({ tarot, width, height, slotWidth }) {
+export default function CardSpread({
+  tarot,
+  width,
+  height,
+  slotWidth,
+  onCardMeaning,
+}) {
   const narrow = width < 700;
   const cw = Math.max(
     narrow ? 66 : 84,
@@ -56,6 +62,7 @@ export default function CardSpread({ tarot, width, height, slotWidth }) {
           const card = tarot.picks[i],
             flipped = tarot.flipped.includes(i),
             reading = tarot.stage === "reading";
+          const canReadMeaning = reading && flipped && !!onCardMeaning;
           return (
             <div
               key={label}
@@ -66,14 +73,19 @@ export default function CardSpread({ tarot, width, height, slotWidth }) {
               </div>
               {card && (
                 <button
-                  className="slot-trigger"
-                  disabled={!reading || flipped}
+                  className={`slot-trigger ${canReadMeaning ? "slot-meaning" : ""}`}
+                  disabled={!reading || (flipped && !canReadMeaning)}
+                  aria-haspopup={canReadMeaning ? "dialog" : undefined}
                   aria-label={
-                    flipped
-                      ? `${label}：${card.zh}，${orientationLabel(card.reversed)}`
-                      : `翻開${label}的牌`
+                    canReadMeaning
+                      ? `查看${label}的牌義：${card.zh}，${orientationLabel(card.reversed)}`
+                      : flipped
+                        ? `${label}：${card.zh}，${orientationLabel(card.reversed)}`
+                        : `翻開${label}的牌`
                   }
-                  onClick={() => tarot.flip(i)}
+                  onClick={() =>
+                    canReadMeaning ? onCardMeaning(card) : tarot.flip(i)
+                  }
                 >
                   <Card card={card} flipped={flipped} className="flyer" />
                 </button>

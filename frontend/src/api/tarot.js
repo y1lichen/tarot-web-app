@@ -59,6 +59,26 @@ export async function getCards(signal) {
     throw new Error("後端牌卡資料格式有誤。");
   return cards.map(toDisplayCard);
 }
+function isCardMeaning(value) {
+  return (
+    Array.isArray(value?.keywords) &&
+    value.keywords.every((keyword) => typeof keyword === "string") &&
+    ["meaning", "love", "career", "reflection"].every(
+      (field) => typeof value[field] === "string",
+    )
+  );
+}
+export async function getCardDetails(id, signal) {
+  const card = await request(`/cards/${encodeURIComponent(id)}`, { signal });
+  if (
+    card?.id !== id ||
+    typeof card.symbolism !== "string" ||
+    !isCardMeaning(card.upright) ||
+    !isCardMeaning(card.reversed)
+  )
+    throw new Error("後端牌義資料格式有誤，請重試。");
+  return card;
+}
 export function isReading(value) {
   return (
     value &&
